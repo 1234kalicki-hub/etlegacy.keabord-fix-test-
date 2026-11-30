@@ -1744,6 +1744,10 @@ static void IN_ProcessEvents(void)
 					SDL_RestoreWindow(mainScreen);
 				}
 				SDL_RaiseWindow(mainScreen);
+				#ifdef __ANDROID__
+				SDL_StopTextInput();
+				SDL_StartTextInput();
+#endif
 			}
 			break;
 			case SDL_WINDOWEVENT_MOVED:
