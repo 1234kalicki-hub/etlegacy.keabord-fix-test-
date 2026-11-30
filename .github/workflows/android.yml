@@ -1,0 +1,45 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DOCKER_USER: root
+      ANDROID_VARIANT: Debug
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Version info
+        run: |
+          git fetch --tags --force || true
+          echo "CI_ETL_DESCRIBE=$(git describe --abbrev=7 2>/dev/null | awk '{$1=$1};1')" >> "$GITHUB_ENV"
+          echo "CI_ETL_TAG=$(git describe --abbrev=0 2>/dev/null | awk '{$1=$1};1')" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          # shellcheck disable=SC2016
+          misc/docker-ci.sh run android-build sh -c '
+            set -e
+            git config --global --add safe.directory "$PWD"
+            cd app/libs/joystick
+            ./gradlew clean               --stacktrace --info
+            ./gradlew assembleRelease     --stacktrace --info
+            ./gradlew publishToMavenLocal --stacktrace --info
+            cd ../../..
+            ./gradlew clean assemble${{ env.ANDROID_VARIANT }} --stacktrace --info
+          '
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: app/build/outputs/apk/*/*.apk
+          if-no-files-found: error
+          retention-days: 7
